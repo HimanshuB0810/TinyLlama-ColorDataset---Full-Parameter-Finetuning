@@ -1,0 +1,6 @@
+torch
+transformers>=4.45
+accelerate
+gradio>=5.0
+datasets
+bitsandbytes; platform_system == "Linux"
