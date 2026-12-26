@@ -26,7 +26,7 @@ def predict(description: str):
     else:
         swatch = (
             '<div style="padding:12px;border:1px solid #d97706;border-radius:10px">'
-            'The model did not return a valid six-digit #RRGGBB value. '
+            'The model did not return a recognizable six-digit RGB or eight-digit RGBA HEX value. '
             'Inspect the raw completion below.</div>'
         )
 
