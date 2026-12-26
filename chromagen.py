@@ -9,7 +9,7 @@ from pathlib import Path
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-HEX_PATTERN = re.compile(r"(?<![0-9A-Fa-f])#([0-9A-Fa-f]{6})(?![0-9A-Fa-f])")
+HEX_PATTERN = re.compile(r"(?<![0-9A-Fa-f])#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6})(?![0-9A-Fa-f])")
 
 
 def load_model(model_path: str | Path):
@@ -64,9 +64,12 @@ def generate_color(description: str, tokenizer, model, max_new_tokens: int = 32)
 
 
 def extract_hex(text: str) -> str | None:
-    """Return a valid six-digit RGB hex code, if one is present."""
+    """Return RGB from a six-digit RGB or eight-digit RGBA hex code."""
     match = HEX_PATTERN.search(text)
-    return f"#{match.group(1).upper()}" if match else None
+    if not match:
+        return None
+    # CSS-style #RRGGBBAA: discard the trailing alpha channel for RGB metrics/swatches.
+    return f"#{match.group(1)[:6].upper()}"
 
 
 def hex_to_lab(hex_color: str) -> tuple[float, float, float]:
