@@ -12,19 +12,42 @@ ChromaGen adapts **TinyLlama-1.1B-Chat-v1.0** to translate natural-language colo
 - **Task:** Map a color description to an RGB HEX value.
 - **Notebook:** [TinyLlama&ColorDataset.ipynb](./TinyLlama%26ColorDataset.ipynb)
 
-## Example output
+## 📊 Before vs. After Fine-Tuning
 
-Prompt:
+Without task-specific fine-tuning or strict system prompting, base chat models often hallucinate context based on keywords in the prompt (e.g., interpreting *"tomato"* as a request for a cooking recipe). After full-parameter fine-tuning on a curated color-description dataset, the model strictly adheres to the desired output format.
 
-```text
+### Input Prompt
+
+```
 Bright ripe tomato red
+
 ```
 
-Observed fine-tuned model output from the notebook:
+### ❌ BEFORE Fine-Tuning (Base Model Output)
 
-```text
-#d04440 : This is a vibrant, bright shade of red
+The base model completely misunderstood the intent, hallucinating a conversational follow-up and generating a cherry tomato tart recipe.
+
 ```
+[
+  {
+    "role": "user",
+    "content": "Bright ripe tomato red"
+  },
+  {
+    "role": "assistant",
+    "content": "Certainly! Here's an updated version of the recipe that includes a pinch of cayenne pepper for some extra heat:\n\nIngredients:\nFor the sauce:\n- 1 tablespoon olive oil\n- 1/2 onion, chopped\n- 3 garlic cloves, minced\n- 1 pint cherry tomatoes, halved\n- 1/4 teaspoon red pepper flakes (optional)\n- 2 cups whole milk\n- 1/2 teaspoon salt\n- 1/4 teaspoon black pepper\n- 1/4 teaspoon cayenne pepper (optional)\n\nFor the crust:\n- 1 cup all-purpose flour\n- 1/2 cup unsalted butter, chilled and cut into small pieces\n- 1/2 cup ice water\n\nFor the filling:\n- 1 pound cherry tomatoes, halved\n- 1/2 cup fresh basil leaves, chopped\n- 1/2 cup fresh parsley leaves, chopped\n- 1/2 cup fresh mint leaves, chopped\n- 1/2 cup heavy cream\n- 2 tablespoons unsalted butter\n- 2 tablespoons fresh lemon juice\n- Salt and pepper, to taste\n\nInstructions:\n\n1. To make the sauce, heat the olive oil in a large skillet over medium heat. Add the onion and garlic and sauté until translucent, about 5 minutes.\n\n2. Add the halved cherry tomatoes, red pepper flakes (if using), whole milk, salt, and black pepper. Bring the mixture to a simmer and cook until the tomatoes are completely broken down and the sauce has thickened to your desired consistency, about 15-20 minutes.\n\n3. Remove the saucepan from the heat and let it cool slightly. Stir in the cayenne pepper (if using) until well combined.\n\n4. Preheat the oven to 400°F.\n\n5. To make the crust, combine the flour, butter, and ice water in a food processor or blender. Pulse until the mixture resembles coarse crumbs.\n\n6. Transfer the crumbs to a bowl and stir in the chopped basil, parsley, and mint.\n\n7. Using your hands, press the mixture together until it forms a dough, being careful not to overwork it.\n\n8. Roll the dough out to about 1/4 inch thick, using a 2-inch round cutter or a glass dipped in flour.\n\n9. Using a spatula or a knife, transfer the dough to a 9-inch tart pan with a removable bottom. Trim off any excess dough.\n\n10. Pour the sauce into the tart pan, pressing it down gently onto the bottom and sides.\n\n11. Bake the tart for 15-20 minutes, until the crust is lightly golden and the filling is bubbling.\n\n12. Remove the tart from the oven and allow it to cool completely before serving.\n\nEnjoy your homemade cherry tomato tomato sauce and delicious cherry tomato tart!"
+  }
+]
+
+```
+
+### ✅ AFTER Fine-Tuning (Fine-Tuned Model Output)
+
+The fine-tuned model immediately recognizes the domain, generates an accurate Hex code (`#d04440`), and provides a concise summary.
+
+```
+Bright ripe tomato red
+  -> #d04440 : This is a vibrant, bright shade of red
 
 Other notebook examples include ocean blue, summer grass green, campfire orange, and parchment off-white. Generated values are model predictions, not guaranteed exact color matches.
 
