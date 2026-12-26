@@ -1,6 +1,16 @@
-# 🎨 ChromaGen: Full-Parameter Fine-Tuning of TinyLlama for Color-to-Hex Generation
+# ChromaGen: Full-Parameter Fine-Tuning of TinyLlama for Color-to-HEX Generation
 
-A **full-parameter fine-tuning** project designed to transform **TinyLlama** into a specialized design assistant that converts descriptive, natural-language color prompts into accurate **Hexadecimal color codes** with concise visual descriptions.
+ChromaGen adapts **TinyLlama-1.1B-Chat-v1.0** to translate natural-language color descriptions into six-digit RGB hexadecimal codes. The repository contains the original training notebook, a small inference interface, and an evaluation utility.
+
+> **Checkpoint note:** Model weights are not stored in this repository. The Gradio demo and evaluation script require the fine-tuned checkpoint produced by the notebook. They will not substitute the original base model.
+
+## Project at a glance
+
+- **Base model:** `TinyLlama/TinyLlama-1.1B-Chat-v1.0`
+- **Dataset:** [burkelibbey/colors](https://huggingface.co/datasets/burkelibbey/colors)
+- **Training method:** Full-parameter fine-tuning with Hugging Face Transformers `Trainer`; this notebook does not use LoRA, PEFT, TRL, or `SFTTrainer`.
+- **Task:** Map a color description to an RGB HEX value.
+- **Notebook:** [TinyLlama&ColorDataset.ipynb](./TinyLlama%26ColorDataset.ipynb)
 
 ## 📊 Before vs. After Fine-Tuning
 
@@ -39,138 +49,129 @@ The fine-tuned model immediately recognizes the domain, generates an accurate He
 Bright ripe tomato red
   -> #d04440 : This is a vibrant, bright shade of red
 
+Other notebook examples include ocean blue, summer grass green, campfire orange, and parchment off-white. Generated values are model predictions, not guaranteed exact color matches.
+
+## Repository structure
+
+```text
+.
+├── TinyLlama&ColorDataset.ipynb   # Original end-to-end Colab notebook
+├── chromagen.py                  # Shared model loading, inference, HEX parsing, color metrics
+├── app.py                        # Gradio inference demo
+├── evaluate.py                   # Held-out evaluation utility
+├── requirements.txt
+├── .gitignore
+└── README.md
 ```
 
-## 🎯 Project Overview
+## 1. Reproduce the fine-tuning experiment
 
-* **Base Model:** TinyLlama
+The training workflow currently lives in the notebook, not in a standalone `train.py` script.
 
-* **Objective:** Map nuanced natural-language color descriptions (moods, objects, aesthetics) to accurate `#RRGGBB` hex codes.
+1. Open the notebook in [Google Colab](https://colab.research.google.com/).
+2. Select a GPU runtime with sufficient memory.
+3. Run the cells in order. The notebook loads the dataset, applies TinyLlama's chat template, tokenizes the examples, and trains with `transformers.Trainer`.
+4. The notebook saves the fine-tuned model and tokenizer to:
 
-* **Approach:** Full-Parameter Fine-Tuning using standard Hugging Face `transformers` (no LoRA/PEFT, no `trl` or `SFTTrainer`). Every weight in the model is updated directly to maximize task alignment and output formatting consistency.
+   ```text
+   /content/drive/MyDrive/TinyLlama_Color_Final
+   ```
 
-* **Output Format:** Strict structured output (`-> #HEXCODE : Description`) to make downstream parsing easy for UI/UX tools and design scripts.
+5. Download that directory or copy it to a machine/runtime where you want to run inference.
 
-## 🗂️ Dataset Format
+### Training configuration used in the notebook
 
-The model is trained on pairs of descriptive prompts and target hex strings formatted via the tokenizer's chat template (or a lightweight instruction format):
+| Parameter | Notebook value |
+|---|---:|
+| Epochs | 1 |
+| Learning rate | `1e-5` |
+| Scheduler | Cosine |
+| Per-device batch size | 8 |
+| Gradient accumulation | 4 |
+| Effective batch size per device | 32 |
+| Weight decay | 0.01 |
+| Gradient checkpointing | Enabled |
+| Optimizer | `adamw_bnb_8bit` |
+| FP16 flag in TrainingArguments | False |
+| Gradient clipping | 0.3 |
 
-```
-{
-  "instruction": "Bright ripe tomato red",
-  "output": "-> #d04440 : This is a vibrant, bright shade of red"
-}
+These values describe the current notebook; they are not a claim that this configuration is optimal for every GPU/runtime.
 
-```
+## 2. Install dependencies
 
-> **Note:** Ensure consistent casing and delimiter formatting (`->`, `:`) across the entire dataset so the model learns a deterministic output pattern.
+Use a Python environment with a PyTorch build appropriate for your hardware. For GPU inference, install the CUDA-compatible PyTorch build recommended by the [official PyTorch selector](https://pytorch.org/get-started/locally/).
 
-## 🛠️ Tech Stack & Hyperparameters
-
-| Component | Configuration / Library | 
-| ----- | ----- | 
-| **Base Model** | TinyLlama | 
-| **Framework** | PyTorch, `transformers`, `datasets`, `accelerate` | 
-| **Training Method** | Full-Parameter Fine-Tuning (all model weights updated) | 
-| **Precision** | `bf16` / `fp16` Mixed Precision | 
-| **Learning Rate** | `2e-5` (lower LR to prevent catastrophic forgetting) with Cosine Scheduler | 
-| **Batch Size** | `4` (with `gradient_accumulation_steps=4`) | 
-| **Optimizer** | `adamw_torch_fused` | 
-| **Weight Decay** | `0.01` | 
-| **Gradient Checkpointing** | Enabled (to reduce VRAM footprint) | 
-
-## 🚀 Quickstart
-
-### 1. Clone & Install Dependencies
-
-```
+```bash
 git clone https://github.com/HimanshuB0810/TinyLlama-ColorDataset---Full-Parameter-Finetuning.git
 cd TinyLlama-ColorDataset---Full-Parameter-Finetuning
-pip install datasets evaluate transformers[sentencepiece] torch
 
+python -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
 ```
 
-### 2. Run Fine-Tuning
+## 3. Run the Gradio demo
 
-```
-python train.py --epochs 3 --batch_size 4 --lr 2e-5
+Place the fine-tuned checkpoint directory on your machine. It must contain the model and tokenizer files written by `trainer.save_model()` and `tokenizer.save_pretrained()`.
 
-```
+Set the environment variable to that directory:
 
-### 3. Run Inference
-
-```
-from transformers import AutoModelForCausalLM, AutoTokenizer
-import torch
-
-model_path = "./output/chromagen-full-ft"
-
-tokenizer = AutoTokenizer.from_pretrained(model_path)
-model = AutoModelForCausalLM.from_pretrained(
-    model_path,
-    torch_dtype=torch.bfloat16,
-    device_map="auto"
-)
-
-prompt = "Bright ripe tomato red"
-inputs = tokenizer(prompt, return_tensors="pt").to("cuda")
-outputs = model.generate(**inputs, max_new_tokens=30, temperature=0.2)
-
-print(tokenizer.decode(outputs[0], skip_special_tokens=True))
-
+```bash
+export CHROMAGEN_MODEL_PATH="/absolute/path/to/TinyLlama_Color_Final"
+python app.py
 ```
 
-## 🐛 Errors Encountered & Troubleshooting
+Open the local URL printed by Gradio. Enter a description such as:
 
-Below are the key errors faced during the full-parameter fine-tuning workflow and how they were resolved:
+- `A deep, calm ocean blue at dusk`
+- `Bright ripe tomato red`
+- `A warm off-white like aged parchment`
 
-### 1. `CUDA out of memory` (OOM)
+The interface displays the raw model completion and renders a swatch only when it finds a valid six-digit `#RRGGBB` code. If the model emits an invalid code, the raw completion remains visible for inspection.
 
-* **Cause:** Full-parameter fine-tuning stores model weights, gradients, and optimizer states (e.g., AdamW momentum and variance) for **every** parameter in VRAM simultaneously.
+## 4. Evaluate on a held-out set
 
-* **Fix:**
+The notebook currently trains on the dataset's `train` split and does not establish a held-out benchmark. Do not report evaluation scores until you have prepared examples that were excluded from training.
 
-  * Enabled `gradient_checkpointing=True` to trade a small amount of compute for significantly lower activation memory.
+Create a JSONL file with one example per line:
 
-  * Reduced `per_device_train_batch_size` to `2`–`4` and increased `gradient_accumulation_steps` to maintain the effective batch size.
-
-  * Used `bf16=True` (or `fp16=True`) mixed precision training and memory-efficient optimizers like `adamw_torch_fused` or `adafactor`.
-
-### 2. Pad Token Missing / Endless Generation (`eos_token` Misalignment)
-
-* **Cause:** Base LLMs may lack a dedicated `pad_token`, causing batching errors during collation or failing to stop generating after emitting the hex description.
-
-* **Fix:** Explicitly mapped the pad token before training:
-
-```
-if tokenizer.pad_token is None:
-    tokenizer.pad_token = tokenizer.eos_token
-    model.config.pad_token_id = tokenizer.eos_token_id
-
+```json
+{"description": "A deep ocean blue at dusk", "color": "#123456"}
+{"description": "A soft pale mint green", "color": "#AABBCC"}
 ```
 
-Additionally, ensured every training example ended with `tokenizer.eos_token` so the model learns when to stop.
+The values above illustrate the file format only; they are not benchmark data.
 
-### 3. Catastrophic Forgetting / Loss Divergence
+Run:
 
-* **Cause:** Using a learning rate that is too high destroys pre-trained language knowledge during full-parameter updates.
+```bash
+export CHROMAGEN_MODEL_PATH="/absolute/path/to/TinyLlama_Color_Final"
+python evaluate.py --data path/to/held_out.jsonl
+```
 
-* **Fix:** Lowered the learning rate to `2e-5` (or `1e-5`), added a warmup ratio (`warmup_ratio=0.05`), and used cosine learning rate decay.
+The script reports:
 
-### 4. Causal LM Label Alignment / Loss Calculation Issues
+- **Valid HEX rate:** fraction of outputs containing a valid six-digit RGB code.
+- **Exact HEX accuracy:** fraction of predictions exactly matching the reference code.
+- **Mean Delta-E 1976:** average Euclidean distance in CIELAB for valid predictions. Lower is closer; this is a basic perceptual-distance metric, not Delta-E 2000.
 
-* **Cause:** When fine-tuning directly with `transformers` (`Trainer` or a custom PyTorch loop), passing unmasked padding tokens into `labels` can distort the loss calculation.
+Use a genuinely held-out set and keep it separate from training data. Exact-match accuracy and perceptual distance measure different aspects of output quality.
 
-* **Fix:** Used `DataCollatorForLanguageModeling` (with `mlm=False`) or manually masked padding token indices with `-100` in `labels` so padding tokens are ignored by Cross-Entropy loss.
+## Implementation notes
 
-## 📈 Future Improvements
+- The notebook formats each dataset example as a user message containing the color description and an assistant message containing the dataset's color value.
+- Inference uses the same tokenizer chat template and greedy decoding (`do_sample=False`).
+- The inference helper validates six-digit HEX strings instead of truncating malformed outputs.
+- The model checkpoint is intentionally excluded from Git because model weights are large. Upload it to a model registry such as Hugging Face Hub if you want to distribute it.
 
-* **Expanded Dataset:** Include more cultural, artistic, and gradient color terms (e.g., *"90s vaporwave sunset"*, *"oxidized copper"*).
+## Limitations and next steps
 
-* **Color Evaluation Metric:** Compute perceptual color distance ($\Delta E$ in CIELAB space) between predicted and ground-truth hex codes instead of relying solely on text loss.
+- Build and document a true train/validation/test split before publishing benchmark claims.
+- Compare the base and fine-tuned checkpoints on the same held-out prompts.
+- Investigate malformed or incomplete HEX generations and report failure cases.
+- Consider publishing the fine-tuned checkpoint and adding a hosted demo after confirming the model card, license, and deployment requirements.
 
-* **GGUF Export:** Quantize the fine-tuned model to GGUF format for fast local inference using `llama.cpp` or Ollama.
+## Tech stack
 
-* **Web Demo:** Build a Gradio/Streamlit app that renders the predicted hex code as a live color swatch.
-
-## 
+Python · PyTorch · Hugging Face Transformers · Datasets · Accelerate · BitsAndBytes · Gradio
