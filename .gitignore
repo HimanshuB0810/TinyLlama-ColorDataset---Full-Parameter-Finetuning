@@ -1,0 +1,16 @@
+# Model checkpoints and generated artifacts
+checkpoints/
+outputs/
+runs/
+*.safetensors
+pytorch_model*.bin
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Notebook checkpoints
+.ipynb_checkpoints/
